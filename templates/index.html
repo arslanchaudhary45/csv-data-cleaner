@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+  <h2>Clean a CSV</h2>
+  <p class="help">Upload a CSV file or paste CSV text. The cleaner reports duplicate rows, missing values per column, inconsistent value types, extra whitespace and empty rows — then applies the cleaning options you choose.</p>
+  <form method="post" action="{{ url_for('clean') }}" enctype="multipart/form-data">
+    <div class="form-row">
+      <div class="field">
+        <label for="file">CSV file</label>
+        <input type="file" id="file" name="file" accept=".csv,text/csv">
+      </div>
+      <div class="field">
+        <label for="fill_missing">Fill missing values with (optional)</label>
+        <input type="text" id="fill_missing" name="fill_missing" placeholder="e.g. unknown">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="csv_text">Or paste CSV text</label>
+        <textarea id="csv_text" name="csv_text" rows="6" placeholder="name,age,city&#10;Alice,30,Karachi"></textarea>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label><input type="checkbox" name="drop_duplicates" checked> Drop duplicate rows</label></div>
+      <div class="field"><label><input type="checkbox" name="drop_empty_rows" checked> Drop fully empty rows</label></div>
+      <div class="field"><label><input type="checkbox" name="trim_whitespace" checked> Trim whitespace from cells</label></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" type="submit">Analyze &amp; clean</button>
+    </div>
+  </form>
+  <form method="post" action="{{ url_for('sample') }}" style="margin-top: 12px;">
+    <button class="btn secondary" type="submit">Try the built-in messy sample</button>
+  </form>
+</div>
+
+{% if job %}
+<div class="stats">
+  <div class="stat"><div class="label">Rows in</div><div class="value">{{ job.cleaning.rows_in }}</div></div>
+  <div class="stat"><div class="label">Rows out</div><div class="value green">{{ job.cleaning.rows_out }}</div></div>
+  <div class="stat"><div class="label">Duplicates removed</div><div class="value">{{ job.cleaning.duplicates_removed }}</div></div>
+  <div class="stat"><div class="label">Empty rows removed</div><div class="value">{{ job.cleaning.empty_rows_removed }}</div></div>
+  <div class="stat"><div class="label">Cells trimmed / filled</div><div class="value">{{ job.cleaning.cells_trimmed }} / {{ job.cleaning.cells_filled }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Analysis — {{ job.filename }}</h2>
+  <p class="help">{{ job.analysis.total_rows }} rows &middot; {{ job.analysis.columns | length }} columns &middot; {{ job.analysis.duplicate_rows }} duplicate rows ({{ job.analysis.duplicate_groups }} groups) &middot; {{ job.analysis.empty_rows }} empty rows &middot; {{ job.analysis.whitespace_cells }} cells with extra whitespace</p>
+  <h3>Missing values</h3>
+  <table>
+    <thead><tr><th>Column</th><th class="num">Missing</th><th class="num">Percent</th></tr></thead>
+    <tbody>
+      {% for m in job.analysis.missing %}
+      <tr><td>{{ m.column }}</td><td class="num">{{ m.missing }}</td><td class="num">{{ m.percent }}%</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h3>Value types</h3>
+  <table>
+    <thead><tr><th>Column</th><th>Types found</th><th>Consistent?</th></tr></thead>
+    <tbody>
+      {% for t in job.analysis.types %}
+      <tr><td>{{ t.column }}</td><td>{{ t.types | join(', ') }}</td><td><span class="badge {{ 'green' if t.consistent else 'red' }}">{{ 'yes' if t.consistent else 'NO — inconsistent' }}</span></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="btn-row" style="margin-top: 12px;">
+    <a class="btn" href="{{ url_for('download', job_id=job.id) }}">Download cleaned CSV</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Cleaning history</h2>
+  {% if jobs %}
+  <table>
+    <thead><tr><th>File</th><th class="num">Rows in</th><th class="num">Rows out</th><th class="num">Duplicates</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for j in jobs %}
+      <tr>
+        <td><strong>{{ j.filename }}</strong></td>
+        <td class="num">{{ j.cleaning.rows_in }}</td>
+        <td class="num">{{ j.cleaning.rows_out }}</td>
+        <td class="num">{{ j.cleaning.duplicates_removed }}</td>
+        <td>{{ j.created }}</td>
+        <td>
+          <div class="btn-row">
+            <a class="btn small" href="{{ url_for('view', job_id=j.id) }}">View</a>
+            <a class="btn small secondary" href="{{ url_for('download', job_id=j.id) }}">Download</a>
+            <form class="inline" method="post" action="{{ url_for('delete', job_id=j.id) }}">
+              <button class="btn small danger" type="submit" data-confirm="Delete cleaning job '{{ j.filename }}'?">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No CSVs cleaned yet. Upload one above, or try the sample.</p>
+  {% endif %}
+</div>
+{% endblock %}
